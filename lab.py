@@ -1,13 +1,34 @@
-# Local retrieval baseline using TF-IDF; no external LLM required
-# Install: pip install scikit-learn
+"""Offline TF-IDF retrieval with ranked evidence. Requires scikit-learn."""
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-docs=["Gradient descent minimizes loss using gradients.","Random forests combine decision trees.","FastAPI serves model predictions."]
-v=TfidfVectorizer()
-matrix=v.fit_transform(docs)
+
+docs = ["Gradient descent minimizes loss using gradients.",
+        "Random forests combine decision trees.",
+        "FastAPI serves model predictions."]
+vectorizer = TfidfVectorizer(stop_words='english')
+matrix = vectorizer.fit_transform(docs)
+
+
+def search(query, limit=3):
+    """Return only matching notes, in descending cosine similarity order."""
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    scores = cosine_similarity(vectorizer.transform([query]), matrix)[0]
+    ranked = sorted(range(len(scores)), key=lambda i: -scores[i])
+    return [{'source': i+1, 'text': docs[i], 'score': float(scores[i])}
+            for i in ranked[:limit] if scores[i] > 0]
+
+
 def retrieve(query):
-    scores=cosine_similarity(v.transform([query]),matrix)[0]
-    return docs[scores.argmax()] if scores.max()>0 else "No matching evidence"
-print(retrieve("decision trees"))
-assert retrieve("decision trees")==docs[1]
-assert retrieve("astronomy")=="No matching evidence"
+    hits = search(query, 1)
+    return hits[0]['text'] if hits else "No matching evidence"
+
+
+if __name__ == '__main__':
+    hits = search("decision trees and FastAPI")
+    assert [item['source'] for item in hits] == [2, 3]
+    assert hits[0]['score'] > hits[1]['score'] > 0
+    assert retrieve("decision trees") == docs[1]
+    assert retrieve("astronomy") == "No matching evidence"
+    assert search("the and") == []
+    print(hits)
