@@ -31,4 +31,15 @@ if __name__ == '__main__':
     assert retrieve("decision trees") == docs[1]
     assert retrieve("astronomy") == "No matching evidence"
     assert search("the and") == []
-    print(hits)
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('query', nargs='?', default='decision trees and FastAPI')
+    parser.add_argument('--limit', type=int, default=3)
+    args = parser.parse_args()
+    if args.limit < 1:
+        parser.error('--limit must be positive')
+    results = search(args.query, args.limit)
+    for item in results:
+        print(f"[{item['source']}] {item['score']:.3f}  {item['text']}")
+    if not results:
+        print("No matching evidence")
